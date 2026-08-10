@@ -12,9 +12,15 @@ Este template despliega **dos servicios**:
 - **`excalidraw`** — el frontend (SPA estática servida por nginx).
 - **`excalidraw-room`** — el servidor de colaboración en tiempo real (relé WebSocket/Socket.IO).
 
-**Despliegue en un clic:** entra en `https://railway.com/deploy/<CODE>` (o usa el botón de
+**Despliegue en un clic:** entra en `https://railway.com/deploy/eKwhgo` (o usa el botón de
 "Deploy to Railway" del marketplace), sin configurar nada a mano: las variables de entorno,
 el comando de arranque y los healthchecks ya vienen cableados.
+
+> **Estado de publicación:** la template está generada en el workspace
+> (`excalidraw-selfhosted`, código `eKwhgo`). La publicación al marketplace requiere que la
+> cuenta esté habilitada por el equipo de Railway (si al publicar ves
+> *"blocked from publishing templates"*, contacta con ellos en
+> [station.railway.com](https://station.railway.com)).
 
 ---
 
@@ -140,7 +146,7 @@ El consumo real depende del uso (número de salas activas, tamaño de los dibujo
 
 ### Opción A — One-click (template publicado)
 
-1. Entra en la URL pública del template (`railway.com/deploy/<CODE>`) y pulsa **Deploy**.
+1. Entra en la URL pública del template (`railway.com/deploy/eKwhgo`) y pulsa **Deploy**.
 2. Railway provisiona los dos servicios, genera los dominios públicos y aplica la
    configuración completa (variables de referencia, comando de arranque, healthchecks).
 3. Abre la URL pública del servicio **`excalidraw`** y ¡listo!
