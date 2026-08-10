@@ -12,8 +12,10 @@
 
 ## Short description (tagline)
 
-Virtual whiteboard for hand-drawn-style diagrams. Fully self-hosted frontend + your own
-real-time collaboration server (end-to-end encrypted). Deploy in one click.
+Virtual whiteboard for hand-drawn-style diagrams with **full live-collaboration support**:
+this template ships its own self-hosted, end-to-end-encrypted real-time collaboration server
+(`excalidraw-room`), so live sessions never touch Excalidraw's public relay. Zero config,
+deploy in one click, fits the Railway **Free plan** (serverless).
 
 ## Category
 
@@ -32,7 +34,11 @@ This template deploys **two services**:
 | Service | What it does |
 | --- | --- |
 | `excalidraw` | The Excalidraw web app (static SPA served by nginx). |
-| `excalidraw-room` | Your own real-time collaboration relay (Socket.IO). Stateless, end-to-end encrypted. |
+| `excalidraw-room` | **Your own real-time collaboration relay** (Socket.IO). Stateless, end-to-end encrypted. |
+
+**Collaboration is fully supported and self-hosted:** the `excalidraw` frontend is patched at
+startup so live sessions connect to *your* `excalidraw-room` over `wss://` instead of
+Excalidraw's public `oss-collab.excalidraw.com`.
 
 Everything is wired automatically using Railway reference variables. No databases, no
 volumes, no secrets to manage.
@@ -81,18 +87,24 @@ reference variables.
 
 | Resource | Estimate |
 | --- | --- |
-| `excalidraw` (nginx static SPA) | ~$1–2 / month |
-| `excalidraw-room` (Socket.IO) | ~$2–3 / month |
-| **Total** | **~$4–5 / month** |
+| `excalidraw` (nginx static SPA, serverless) | ~$0–1 / month |
+| `excalidraw-room` (Socket.IO, serverless) | ~$0–1 / month |
+| **Total (serverless)** | **~$0–2 / month** |
 
-Fits comfortably inside the **Hobby plan** ($5/month subscription includes $5 of usage
-credits). Also covered by the 30-day Trial grant. The Free plan ($1/month credit) does not
-cover two services.
+Both services run in **serverless mode** (App sleep on), so the whole stack fits inside the
+**Free plan** ($1/month usage credit). A tiny residual usage may exceed the credit in very
+active months; the **Hobby plan** ($5/month) covers it comfortably.
+
+> Serverless mode is required on the Free plan. The services sleep after ~10 min of
+> inactivity and wake on the next request (first load after idle takes a few extra seconds).
+> Active WebSocket collaboration keeps the room awake.
 
 ### Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
+| Deployment fails with *"Free plan deployments must be serverless"* | The service has **App sleep** off. Turn it on (serverless) and redeploy — required on the Free plan |
+| Deployment fails in silence (container never starts, no logs) | The **Start Command** must begin with `sh -c '...'`. Serverless runs the command as argv, not through a shell — without the wrapper the shell constructs (`if`, `;`, `|`) fail |
 | "Live collaboration" never connects | Redeploy `excalidraw`, then hard-refresh (Ctrl+Shift+R). DevTools → Network → filter `WS`: you should see a socket to **your** room domain, not `oss-collab.excalidraw.com` |
 | `Uncaught TypeError ... 'generateKey'` | You're serving over HTTP. Use the HTTPS `https://...up.railway.app` URL (TLS is automatic) |
 | Healthcheck failing | Frontend must listen on port 80 (`PORT=80`). The room listens on the auto-injected `PORT` |

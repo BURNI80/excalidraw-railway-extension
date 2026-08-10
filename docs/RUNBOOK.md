@@ -9,7 +9,8 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
 
 ## Prerrequisitos
 
-- Cuenta en [railway.com](https://railway.com) (plan Trial/Hobby; recomendado **Hobby**).
+- Cuenta en [railway.com](https://railway.com) (**plan Free es suficiente** gracias al modo
+  serverless, ver [Paso 2](#paso-2--crear-el-servicio-de-colaboración-excalidraw-room)).
 - Acceso al dashboard.
 
 ## Datos de referencia (cópialos antes de empezar)
@@ -21,11 +22,13 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
 - **Variables:**
   - `PORT=80`
   - `VITE_APP_WS_SERVER_URL=https://${{excalidraw-room.RAILWAY_PUBLIC_DOMAIN}}`
-- **Start Command:**
+- **Start Command** (el prefijo `sh -c` es **obligatorio** en serverless: Railway no ejecuta
+  el comando con un shell por defecto, pasa argv directamente):
   ```
-  if [ -n "$VITE_APP_WS_SERVER_URL" ]; then sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js; fi; exec nginx -g 'daemon off;'
+  sh -c 'if [ -n "$VITE_APP_WS_SERVER_URL" ]; then sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js; fi; exec nginx -g "daemon off;"'
   ```
 - **Healthcheck Path:** `/`
+- **App sleep (serverless):** activado (obligatorio en plan Free)
 - **Public networking:** sí (generar dominio)
 
 ### Servicio 2 — `excalidraw-room` (colaboración)
@@ -36,6 +39,7 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
   - `CORS_ORIGIN=https://${{excalidraw.RAILWAY_PUBLIC_DOMAIN}}` (restringe orígenes; si se
     deja vacío usa `*`)
 - **Healthcheck Path:** `/`
+- **App sleep (serverless):** activado (obligatorio en plan Free)
 - **Public networking:** sí (generar dominio)
 - **Puerto:** escucha en el `PORT` que Railway inyecta (no definir `PORT` manualmente)
 
@@ -56,6 +60,8 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
    usado por las variables de referencia). Click en el nombre del servicio en el canvas →
    renombrar (o Settings → General → Service Name).
 5. **Settings → Healthcheck Path** → escribe `/` y guarda.
+5b. **Settings → App sleep** → verifica que está activado. Si está desactivado, el deploy
+    fallará en plan Free con *"Free plan deployments must be serverless"*.
 6. **Variables:**
    - (Opcional) Añade `CORS_ORIGIN` con valor
      `https://${{excalidraw.RAILWAY_PUBLIC_DOMAIN}}`.
@@ -71,9 +77,13 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
 4. **Renombrar a `excalidraw`**.
 5. **Settings → Start Command** → pega:
    ```
-   if [ -n "$VITE_APP_WS_SERVER_URL" ]; then sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js; fi; exec nginx -g 'daemon off;'
+   sh -c 'if [ -n "$VITE_APP_WS_SERVER_URL" ]; then sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js; fi; exec nginx -g "daemon off;"'
    ```
+   > El prefijo `sh -c '...'` es imprescindible: el serverless de Railway no ejecuta el
+   > comando a través de un shell por defecto. Sin él, el deploy falla en silencio
+   > (el contenedor nunca arranca y no hay logs).
 6. **Settings → Healthcheck Path** → `/`.
+6b. **Settings → App sleep** → activado (obligatorio en plan Free).
 7. **Variables:**
    - `PORT=80` (nginx escucha en 80; Railway debe saber qué puerto healthcheckear y rutear).
    - `VITE_APP_WS_SERVER_URL` → valor
@@ -110,6 +120,11 @@ dashboard (sin usar el CLI) y publicarlo como template en el marketplace.
 > Los screenshots se usarán en el README del template (ver `docs/TEMPLATE.md`).
 
 ## Paso 6 — Publicar como template
+
+> **Alternativa automatizada (CLI/API):** la template también puede generarse y publicarse
+> programáticamente (mismas mutaciones que usa el dashboard): `templateGenerate` (con el
+> `projectId`) y `templatePublish` (con `category`, `description` y `readme`). Este repo hace
+> exactamente eso; el flujo manual de abajo queda como referencia.
 
 1. **Project → Settings** (icono engranaje arriba a la derecha del canvas).
 2. Baja a **Generate Template from Project** → **Create Template**.
@@ -156,5 +171,5 @@ Si quieres el badge de proyecto open source verificado (mejor posicionamiento):
 | Redeploy idempotente (parche sed) | ☐ |
 | Template publicado con README + capturas | ☐ |
 | Enlace de despliegue público (`railway.com/deploy/<id>`) | ☐ |
-| Coste estimado documentado (~$4-5/mes) | ☐ |
+| Coste estimado documentado (0$ en plan Free con serverless) | ☐ |
 | Informe final al creador del brief | ☐ |

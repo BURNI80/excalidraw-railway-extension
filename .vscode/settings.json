@@ -11,5 +11,6 @@
         "statusBar.debuggingForeground": "#F5FCFA",
         "statusBar.noFolderBackground": "#0F3328",
         "statusBar.noFolderForeground": "#F5FCFA"
-    }
+    },
+    "window.title": "EXCALIDRAW"
 }

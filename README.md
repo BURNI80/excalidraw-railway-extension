@@ -1,4 +1,8 @@
-# Excalidraw self-hosted para Railway (con colaboración en tiempo real)
+# Excalidraw self-hosted para Railway — con colaboración en tiempo real
+
+> **Soporte de colaboración incluido:** este template trae su propio servidor de
+> colaboración en vivo (`excalidraw-room`), 100% self-hosted y cifrado de extremo a extremo.
+> No depende de los servidores públicos de Excalidraw (`oss-collab.excalidraw.com`).
 
 Template de **Railway** para auto-hospedar [Excalidraw](https://excalidraw.com/), la pizarra
 colaborativa de dibujo/diagramas con estilo "hand-drawn" (120k+ estrellas en GitHub, MIT).
@@ -8,8 +12,9 @@ Este template despliega **dos servicios**:
 - **`excalidraw`** — el frontend (SPA estática servida por nginx).
 - **`excalidraw-room`** — el servidor de colaboración en tiempo real (relé WebSocket/Socket.IO).
 
-Con esto consigues **colaboración en vivo 100% self-hosted y cifrada de extremo a extremo**,
-sin depender de los servidores públicos de Excalidraw (`oss-collab.excalidraw.com`).
+**Despliegue en un clic:** entra en `https://railway.com/deploy/<CODE>` (o usa el botón de
+"Deploy to Railway" del marketplace), sin configurar nada a mano: las variables de entorno,
+el comando de arranque y los healthchecks ya vienen cableados.
 
 ---
 
@@ -94,13 +99,14 @@ Excalidraw compila la URL del servidor de colaboración en el bundle (variable d
 hardcodeada. Por eso no basta con poner una variable de entorno en runtime.
 
 Solución (probada y documentada por la comunidad, 2026): un **parche `sed`** en el comando de
-arranque del contenedor que reemplaza esa cadena por la URL de TU `excalidraw-room`:
+arranque del contenedor que reemplaza esa cadena por la URL de TU `excalidraw-room`.
+
+> **Importante (serverless):** Railway no ejecuta el comando de arranque a través de un shell
+> por defecto — lo pasa como argv. Por eso el comando va envuelto en `sh -c '...'`. Sin el
+> wrapper, el deploy falla en silencio (el contenedor nunca arranca y no hay logs).
 
 ```sh
-if [ -n "$VITE_APP_WS_SERVER_URL" ]; then
-  sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js
-fi
-exec nginx -g 'daemon off;'
+sh -c 'if [ -n "$VITE_APP_WS_SERVER_URL" ]; then sed -i "s|https://oss-collab\.excalidraw\.com|$VITE_APP_WS_SERVER_URL|g" /usr/share/nginx/html/assets/*.js; fi; exec nginx -g "daemon off;"'
 ```
 
 **Privacidad:** la clave de la sala viaja en el fragmento `#room=...,key=...` de la URL, que
@@ -113,27 +119,35 @@ propio `excalidraw-room` puede leer el contenido del dibujo.
 
 | Recurso | Estimación |
 | --- | --- |
-| `excalidraw` (nginx, SPA estática) | ~$1–2 / mes |
-| `excalidraw-room` (node + Socket.IO) | ~$2–3 / mes |
+| `excalidraw` (nginx, SPA estática, serverless) | ~$0–1 / mes |
+| `excalidraw-room` (node + Socket.IO, serverless) | ~$0–1 / mes |
 | Egress | ~$0.1 / mes (mínimo) |
-| **Total** | **~$4–5 / mes** |
+| **Total (serverless)** | **~$0–2 / mes** |
 
 Tarifas Railway (2026): RAM $10/GB/mes, CPU $20/vCPU/mes, egress $0.05/GB.
 
-- **Plan Hobby ($5/mes con $5 de crédito de uso incluido):** encaja de sobra. Ese es el
-  escenario recomendado.
-- **Trial (30 días, $5 de crédito):** perfecto para probar el template.
-- **Plan Free ($1/mes de crédito):** NO alcanza para 2 servicios. Si quieres ir a $0, revisa
-  la nota en [Limitaciones conocidas](#limitaciones-conocidas).
+- **Plan Free ($1/mes de crédito):** el stack completo **cabe** gracias al modo **serverless**
+  (App sleep). Los servicios se duermen tras ~10 min de inactividad y despiertan con la
+  siguiente petición (el primer load tras un idle tarda unos segundos extra; una sesión de
+  colaboración activa mantiene el room despierto). Este es el escenario por defecto del template.
+- **Plan Hobby ($5/mes con $5 de crédito):** margen amplio si hay uso intenso.
 
-Los servicios son pequeños; el consumo real depende del uso (número de salas activas, tamaño
-de los dibujos, etc.).
+El consumo real depende del uso (número de salas activas, tamaño de los dibujos, etc.).
 
 ---
 
-## Despliegue en Railway (resumen)
+## Despliegue en Railway
 
-El detalle paso a paso (con capturas, valores exactos y checklist de verificación) está en
+### Opción A — One-click (template publicado)
+
+1. Entra en la URL pública del template (`railway.com/deploy/<CODE>`) y pulsa **Deploy**.
+2. Railway provisiona los dos servicios, genera los dominios públicos y aplica la
+   configuración completa (variables de referencia, comando de arranque, healthchecks).
+3. Abre la URL pública del servicio **`excalidraw`** y ¡listo!
+
+### Opción B — Manual (dashboard)
+
+El detalle paso a paso (con valores exactos y checklist de verificación) está en
 [`docs/RUNBOOK.md`](docs/RUNBOOK.md). Resumen rápido:
 
 1. Nuevo proyecto → **Empty Project**.
@@ -147,11 +161,26 @@ El detalle paso a paso (con capturas, valores exactos y checklist de verificaci�
 5. En `excalidraw`, pegar el [Start Command](#cómo-funciona-la-colaboración) en
    **Settings → Start Command**.
 6. Healthcheck `/` en ambos servicios (**Settings → Healthcheck Path**).
-7. Esperar a que ambos desplieguen. Abrir la URL del frontend y probar la colaboración
+7. **App sleep activado** en ambos servicios (obligatorio en plan Free; si está desactivado,
+   el deploy falla con *"Free plan deployments must be serverless"*).
+8. Esperar a que ambos desplieguen. Abrir la URL del frontend y probar la colaboración
    (ver [Pasos post-despliegue](#pasos-post-despliegue)).
 
 > Si tras el primer despliegue la colaboración no conecta (la referencia de dominio pudo
 > quedar vacía en el primer arranque), haz un **Redeploy** del servicio `excalidraw`.
+
+### Opción C — Infraestructura como código (IaC)
+
+La configuración completa del proyecto está declarada en [`.railway/railway.ts`](.railway/railway.ts)
+y se aplica con el CLI de Railway:
+
+```sh
+npm install
+railway config apply --yes   # crea/actualiza los servicios con toda la config
+```
+
+Es la fuente de verdad del template: variable de referencia, imagen fijada por digest,
+comando de arranque con `sh -c`, `sleepApplication: true` (serverless) y healthchecks.
 
 ---
 
@@ -238,6 +267,8 @@ Para actualizar:
 | --- | --- | --- |
 | "Live collaboration" no conecta (spinner infinito) | La referencia de dominio quedó vacía en el primer deploy, o el navegador cacheó el bundle viejo | 1) **Redeploy** de `excalidraw`. 2) Hard refresh (Ctrl+Shift+R). 3) DevTools → Network → filtro `WS`: debe verse tu dominio de room, no `oss-collab.excalidraw.com` |
 | Error `Uncaught TypeError ... 'generateKey'` | El frontend se está sirviendo por HTTP (no HTTPS) | Usa la URL HTTPS de Railway (`https://...up.railway.app`) |
+| Deploy falla con *"Free plan deployments must be serverless"* | Un servicio tiene **App sleep** desactivado | Activa App sleep (serverless) en ambos servicios y redeploy |
+| Deploy falla en silencio (el contenedor nunca arranca, sin logs) | El **Start Command** no empieza con `sh -c '...'` | El serverless ejecuta el comando como argv, no con un shell. Envuélvelo en `sh -c '...'` (ver [¿Cómo funciona la colaboración?](#cómo-funciona-la-colaboración)) |
 | El healthcheck de un servicio falla | Puerto incorrecto | Frontend: debe escuchar en 80 (`PORT=80`). Room: escucha en el `PORT` inyectado automáticamente (no fijar `PORT` salvo que uses target ports) |
 | La referencia `${{excalidraw-room.RAILWAY_PUBLIC_DOMAIN}}` no se resuelve | El nombre del servicio no coincide | Renombra el servicio exactamente a `excalidraw-room` (el nombre del servicio es el namespace de la referencia) |
 | Tras redeploy el room pierde las salas activas | El room es stateless (por diseño) | Los clientes se reconectan automáticamente. Los dibujos no se pierden: viven en el navegador |
@@ -253,10 +284,9 @@ Para actualizar:
   colaboración en vivo está completamente self-hosted.
 - **Persistencia client-side:** no hay historial ni backup en servidor; depende de cada
   navegador.
-- **Plan Free ($1/mes):** 2 servicios no caben. Variante de bajo coste: desplegar solo el
-  frontend (un servicio, ~$1-2/mes) — la colaboración entonces reenviaría a través de
-  `oss-collab.excalidraw.com`. Para eso, omite el servicio `excalidraw-room` y no definas
-  `VITE_APP_WS_SERVER_URL` (el parche `sed` se salta si la variable está vacía).
+- **Serverless (plan Free):** los servicios duermen tras ~10 min de inactividad. El primer
+  acceso tras el idle tarda unos segundos de cold start. Una sesión de colaboración activa
+  mantiene el room despierto mientras haya tráfico WebSocket.
 - **Escala:** un solo room maneja la colaboración en memoria. Para alta concurrencia habría
   que escalar horizontalmente (fuera de alcance).
 
