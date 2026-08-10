@@ -1,0 +1,42 @@
+# Excalidraw self-hosted + colaboracion (stack local de referencia)
+# Uso: cp .env.example .env && docker compose up -d
+#
+# Frontend: http://localhost:8080
+# Room:     http://localhost:8081
+
+services:
+  excalidraw:
+    image: excalidraw/excalidraw@sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9
+    container_name: excalidraw
+    restart: unless-stopped
+    entrypoint: /bin/sh /entrypoint.sh
+    volumes:
+      - ./entrypoint.sh:/entrypoint.sh:ro
+    ports:
+      - "8080:80"
+    environment:
+      - VITE_APP_WS_SERVER_URL=${VITE_APP_WS_SERVER_URL:-http://localhost:8081}
+    depends_on:
+      - excalidraw-room
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  excalidraw-room:
+    image: excalidraw/excalidraw-room@sha256:2fe999f9be4379e3ee282fc45d75d84a691a6383dde33544514cc395287c7a70
+    container_name: excalidraw-room
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      - PORT=80
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
